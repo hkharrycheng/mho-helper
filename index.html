@@ -165,6 +165,16 @@
   .gal img{width:100%;height:100%;object-fit:cover;display:block}
   .gal .zi{position:absolute;right:5px;bottom:5px;background:rgba(10,14,20,.8);border:1px solid var(--line);border-radius:7px;font-size:11px;padding:1px 5px;color:#cfd8e3}
   .galhint{color:var(--muted);font-size:11px;margin-top:7px}
+  /* 冒險者影片（Video Links 表） */
+  .vgrp{margin-bottom:10px}
+  .vgrp .vgh{font-size:11.5px;color:var(--muted);letter-spacing:.4px;margin:0 2px 6px}
+  .vrow{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 10px;margin-bottom:8px;text-decoration:none;color:inherit}
+  .vrow:active{background:#1b2230}
+  .vrow .vic{width:34px;height:34px;flex:0 0 auto;border-radius:9px;background:#111722;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .vrow .vb{min-width:0;flex:1}
+  .vrow .vt{font-size:12.5px;font-weight:600;line-height:1.4;color:#dbe4ef}
+  .vrow .vm{font-size:10.5px;color:var(--muted);margin-top:3px}
+  .vrow .vgo{flex:0 0 auto;font-size:11px;color:var(--accent)}
   /* 魔物圖庫檢視 */
   .galgrp{margin-bottom:14px}
   .galgrp h4{margin:0 2px 7px;font-size:13px;font-weight:600;color:#e6edf5;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -432,11 +442,18 @@
       (a.role||[]).map(roleTag).join('')+'</div>'+
       '<div class="meta">'+
         (a.owned ? '擁有日期：'+esc(a.owned)+'<br>' : '')+
-        '武器 '+(a.weapons||[]).length+' ／ 防具 '+(a.armors||[]).length+' ／ 隨從 '+(a.pals||[]).length+
+        '武器 '+(a.weapons||[]).length+' ／ 防具 '+(a.armors||[]).length+' ／ 隨從 '+(a.pals||[]).length+' ／ 影片 '+(a.videoCount||0)+
       '</div></div></div>';
     var links = [];
-    if(a.guide) links.push('<a class="btn" href="'+esc(linkOf(a.guide))+'" target="_blank" rel="noopener">📖 攻略</a>');
-    if(a.trailer) links.push('<a class="btn" href="'+esc(linkOf(a.trailer))+'" target="_blank" rel="noopener">▶️ 介紹影片</a>');
+    if(a.videos && a.videos.length){
+      var vg = {}, vt = {};
+      a.videos.forEach(function(v){ (v.type==='Trailer'?vt:vg)[v.type] = v; });
+      if(vg['攻略']) links.push('<a class="btn" href="'+esc(vg['攻略'].url)+'" target="_blank" rel="noopener">📖 攻略</a>');
+      if(vt['Trailer']) links.push('<a class="btn" href="'+esc(vt['Trailer'].url)+'" target="_blank" rel="noopener">▶️ 介紹影片</a>');
+    } else {
+      if(a.guide) links.push('<a class="btn" href="'+esc(linkOf(a.guide))+'" target="_blank" rel="noopener">📖 攻略</a>');
+      if(a.trailer) links.push('<a class="btn" href="'+esc(linkOf(a.trailer))+'" target="_blank" rel="noopener">▶️ 介紹影片</a>');
+    }
     if(links.length) h += '<div class="acts">'+links.join('')+'</div>';
 
     if(a.teams && a.teams.length){
@@ -486,6 +503,26 @@
     }
     h += '</div>';
 
+    if(a.videos && a.videos.length){
+      var order = ['攻略','Trailer'];
+      var groups = {};
+      a.videos.forEach(function(v){ (groups[v.type||'其他'] = groups[v.type||'其他'] || []).push(v); });
+      var gkeys = order.filter(function(t){ return groups[t]; });
+      Object.keys(groups).forEach(function(t){ if(order.indexOf(t)<0) gkeys.push(t); });
+      h += '<div class="sect"><h3>影片 <span>'+a.videos.length+' 條</span></h3>';
+      h += gkeys.map(function(t){
+        return '<div class="vgrp"><div class="vgh">'+esc(t)+'（'+groups[t].length+'）</div>'+
+          groups[t].map(function(v){
+            return '<a class="vrow" href="'+esc(v.url)+'" target="_blank" rel="noopener">'+
+              '<div class="vic">'+(t==='Trailer'?'▶':'📖')+'</div>'+
+              '<div class="vb"><div class="vt">'+esc(v.title)+'</div>'+
+              '<div class="vm">'+esc(t)+'｜'+esc(urlHost(v.url))+'</div></div>'+
+              '<div class="vgo">開啟 ›</div></a>';
+          }).join('')+'</div>';
+      }).join('');
+      h += '</div>';
+    }
+
     if((a.counterMon && a.counterMon.length) || (a.hardMon && a.hardMon.length)){
       h += '<div class="sect"><h3>能剋制的魔物 <span>'+(a.counterMon||[]).length+' 隻</span></h3>'+
         (a.counterMon&&a.counterMon.length ? relCards('mon', a.counterMon, true) : '<div class="empty">暫無資料</div>')+'</div>';
@@ -493,11 +530,23 @@
         (a.hardMon&&a.hardMon.length ? relCards('mon', a.hardMon, false) : '<div class="empty">暫無資料</div>')+'</div>';
     }
 
+    if(a.growth && a.growth.length){
+      var gkey = 'adv-'+a.id+'-growth';
+      GAL_SETS[gkey] = a.growth.slice();
+      h += '<div class="sect"><h3>養成圖鑑 <span>'+a.growth.length+' 張</span></h3>'+
+        '<div class="galgrid">'+a.growth.map(function(g,i){
+          return '<div class="gal" data-gal="'+i+'" data-galgrp="'+gkey+'"><img loading="lazy" src="'+esc(g)+'" alt=""><span class="zi">放大</span></div>';
+        }).join('')+'</div>'+
+        '<div class="galhint">養成路線／配裝參考圖，按圖可放大'+(a.growth.length>1?'，可左右切換':'')+'</div></div>';
+    }
+
     galList = (a.gallery || []).slice();
     if(galList.length){
+      var akey = 'adv-'+a.id+'-gal';
+      GAL_SETS[akey] = a.gallery.slice();
       h += '<div class="sect"><h3>圖鑑 <span>'+galList.length+' 張</span></h3>'+
         '<div class="galgrid">'+galList.map(function(g,i){
-          return '<div class="gal" data-gal="'+i+'"><img loading="lazy" src="'+esc(g)+'" alt=""><span class="zi">放大</span></div>';
+          return '<div class="gal" data-gal="'+i+'" data-galgrp="'+akey+'"><img loading="lazy" src="'+esc(g)+'" alt=""><span class="zi">放大</span></div>';
         }).join('')+'</div>'+
         '<div class="galhint">按圖可放大觀看'+(galList.length>1?'，可左右切換':'')+'</div></div>';
     }
@@ -722,6 +771,7 @@
   /* ---------- overlay ---------- */
   var ovStack = [];
   var galList = [], galIdx = 0;
+  var GAL_SETS = {};
   function openLB(i){
     if(!galList.length) return;
     galIdx = Math.max(0, Math.min(galList.length - 1, i));
@@ -795,6 +845,12 @@
     return m ? m[1] : (md || '');
   }
 
+  function urlHost(u){
+    var m = /^https?:\/\/([^\/]+)/.exec(u || '');
+    if(!m) return '';
+    return m[1].replace(/^www\./, '');
+  }
+
   function bind() {
     bindSearch('qAdv', advState, 'q', renderAdv);
     bindChips('fAdvRole', 'role', advState, 'role', renderAdv, buildAdvFilters);
@@ -838,7 +894,12 @@
         return;
       }
       var g = e.target.closest('[data-gal]');
-      if(g && !e.target.closest('#lb')) { openLB(+g.getAttribute('data-gal')); return; }
+      if(g && !e.target.closest('#lb')) {
+        var grp = g.getAttribute('data-galgrp');
+        if(grp && GAL_SETS[grp]) galList = GAL_SETS[grp].slice();
+        openLB(+g.getAttribute('data-gal'));
+        return;
+      }
       var c = e.target.closest('[data-adv],[data-gear],[data-mon]');
       if(!c) return;
       if(e.target.closest('a')) return;

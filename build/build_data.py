@@ -1,9 +1,11 @@
-import json, io, os, glob, datetime
+import json, io, os, glob, re, datetime
 
 BASE = r"D:\Onedrive\Harry Information System\豆包Agents Program Backup\MHO"
-RAW = os.path.join(BASE, "_raw")
+RAW = os.path.join(BASE, "_raw", "v110")
 IMG = os.path.join(BASE, "images")
 OUT = os.path.join(BASE, "data.json")
+
+VERSION = "2026.1.10"
 
 
 def load(name):
@@ -46,6 +48,7 @@ gear_rows = load("gear")
 pals_rows = load("pals")
 team_rows = load("teams")
 mon_rows = load("monsters")
+video_rows = load("videos")
 
 gear = []
 for r in gear_rows:
@@ -107,21 +110,49 @@ def team_of(rid):
     return res
 
 
+# 影片連結（Video Links 表 → 以「冒險者」link 掛回冒險者）
+MD = re.compile(r"^\[(.*?)\]\((.*?)\)$")
+
+
+def parse_video(v):
+    s = (v or "").strip()
+    m = MD.match(s)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return "", s
+
+
+videos_by_adv = {}
+for r in video_rows:
+    title, url = parse_video(r.get("Video"))
+    label = r.get("DisplayName") or title
+    t = r.get("Link Type") or []
+    kind = (t[0] if t else "其他")
+    disp = label
+    if kind and label.startswith(kind + "-"):
+        disp = label[len(kind) + 1:]
+    item = {"id": r["record_id"], "type": kind, "title": disp, "url": url, "name": title}
+    for x in (r.get("冒險者") or []):
+        videos_by_adv.setdefault(x["id"], []).append(item)
+
 adv = []
-_gal = {}
-_mgal = {}
+_gal, _ggal, _mgal = {}, {}, {}
 for f in os.listdir(IMG):
-    import re as _re
-    m = _re.match(r"^(rec\w*)_gal(\d+)(\.[A-Za-z0-9]+)$", f)
+    m = re.match(r"^(rec\w*)_ggal(\d+)(\.[A-Za-z0-9]+)$", f)
+    if m:
+        _ggal.setdefault(m.group(1), []).append((int(m.group(2)), "images/" + f))
+        continue
+    m = re.match(r"^(rec\w*)_gal(\d+)(\.[A-Za-z0-9]+)$", f)
     if m:
         _gal.setdefault(m.group(1), []).append((int(m.group(2)), "images/" + f))
         continue
     # 魔物圖庫：<record_id>_mgal<n>.<ext>（由 Base「魔物圖庫」附件下載）
-    m = _re.match(r"^(rec\w*)_mgal(\d+)(\.[A-Za-z0-9]+)$", f)
+    m = re.match(r"^(rec\w*)_mgal(\d+)(\.[A-Za-z0-9]+)$", f)
     if m:
         _mgal.setdefault(m.group(1), []).append((int(m.group(2)), "images/" + f))
 for r in adventurers:
     rid = r["record_id"]
+    vs = videos_by_adv.get(rid, [])
     adv.append({
         "id": rid,
         "name": r.get("冒險者"),
@@ -129,10 +160,13 @@ for r in adventurers:
         "role": (r.get("定位") or []),
         "element": (r.get("屬性") or []),
         "owned": (r.get("擁有日期") or "")[:10],
-        "trailer": r.get("Official Trailer") or "",
-        "guide": r.get("攻略") or "",
+        "trailer": "",
+        "guide": "",
+        "videos": vs,
+        "videoCount": len(vs),
         "img": image_map.get(rid),
         "gallery": [p for _, p in sorted(_gal.get(rid, []))],
+        "growth": [p for _, p in sorted(_ggal.get(rid, []))],
         "weapons": [G[i] for i in [x["id"] for x in (r.get("武器") or [])] if i in G],
         "armors": [G[i] for i in [x["id"] for x in (r.get("防具") or [])] if i in G],
         "pals": [P[i] for i in [x["id"] for x in (r.get("隨從") or [])] if i in P],
@@ -212,19 +246,36 @@ for m in mon:
 
 data = {
     "app": "MHO 魔物獵人：旅人助手",
-    "version": "2026.1.09",    "base": "RhuZbZCs0aJhdDsKvMicds5Hn0d",
+    "version": VERSION,
+    "base": "RhuZbZCs0aJhdDsKvMicds5Hn0d",
     "generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-    "counts": {"adventurers": len(adv), "weapons": sum(1 for g in gear if g["kind"] == "weapon"),
-               "armors": sum(1 for g in gear if g["kind"] == "armor"), "monsters": len(mon), "pals": len(pals),
-               "monGallery": sum(len(m["gallery"]) for m in mon),
-               "monWithGallery": sum(1 for m in mon if m["gallery"])},
+    "counts": {
+        "adventurers": len(adv),
+        "weapons": sum(1 for g in gear if g["kind"] == "weapon"),
+        "armors": sum(1 for g in gear if g["kind"] == "armor"),
+        "monsters": len(mon),
+        "pals": len(pals),
+        "monGallery": sum(len(m["gallery"]) for m in mon),
+        "monWithGallery": sum(1 for m in mon if m["gallery"]),
+        "videos": sum(len(a["videos"]) for a in adv),
+        "advWithVideo": sum(1 for a in adv if a["videos"]),
+        "advGallery": sum(len(a["gallery"]) for a in adv),
+        "advWithGallery": sum(1 for a in adv if a["gallery"]),
+        "advGrowth": sum(len(a["growth"]) for a in adv),
+        "advWithGrowth": sum(1 for a in adv if a["growth"]),
+    },
     "adventurers": adv,
     "gear": gear,
     "pals": pals,
     "monsters": mon,
     "teams": teams,
+    "videos": video_rows and [{"id": r["record_id"], "type": (r.get("Link Type") or [None])[0],
+                               "title": parse_video(r.get("Video"))[0], "url": parse_video(r.get("Video"))[1],
+                               "adv": [x["id"] for x in (r.get("冒險者") or [])]} for r in video_rows],
 }
 io.open(OUT, "w", encoding="utf-8", newline="\n").write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 print("data.json", os.path.getsize(OUT), "bytes")
 print("counts", data["counts"])
 print("no image:", sum(1 for x in adv + gear + pals + mon if not x["img"]))
+for a in adv:
+    print(" -", a["display"], "videos", len(a["videos"]), "gal", len(a["gallery"]), "growth", len(a["growth"]))
