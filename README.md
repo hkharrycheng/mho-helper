@@ -56,6 +56,7 @@ HIS J17｜為《魔物獵人：旅人》（MHO）而做的隨身資料庫，手�
 | 隨從 | `tblMXptKXbfQcbY1` | 38 |
 | 隊伍 | `tblRfOxsRMxC9Cvl` | 4 |
 | 魔物 | `tbljeaBoOZps0NlX` | 57（21 欄位） |
+| 附加資料（原 Video Links） | `tblNn3LzYyKpQvjw` | 18（Link Type：攻略／Trailer；Media Type：Youtube／Webpage） |
 
 新聞來源：HIS Tools Base `An0abQoUBalSqJsG66ucDzT3ncg` → News Feed List `tblHXtZC4Dc0RpEQ`，
 篩選條件為 `Job ID` link 指向常數設定 `tbldGpfjk9ylijwU` 的 J17 記錄（`reczz28WqHQpirNP`）。
@@ -141,3 +142,4 @@ start-localhost.bat
 
 - v2026.1.07（建立 J17：四 Tab 前端 + 資料生成腳本 + 魔物 8 新欄位 + 星級 matrix 表 + 冒險者／魔物互聯 + News Feed List 三來源 + Header 資料來源與 Register List 圖標）
 - v2026.1.08（2026-11-08）：冒險者新增「圖鑑」欄支援（`gallery[]` + `images/<id>_galN.*`），冒險者詳細最底加圖鑑區塊與全屏放大檢視；Header 右上只留「更新日期｜版本」；全表重新 dump + 清走過期 dump（裝備 356 條：武器 171／防具 185；舊 dump 357 條中的「飛龍刀 [紅葉] II」已不在 Base）；`data.json` 重建 179,320 bytes
+- v2026.1.15（2026-12-02）：Video Links 表改名「附加資料」，新增 Media Type 欄（Youtube／Webpage）並按影片 URL 主機回填 18 條（Youtube 11、Webpage 7）；`data.json` 影片項帶 `media` 欄，HTML 無改動。
