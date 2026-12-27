@@ -1,11 +1,11 @@
 import json, io, os, glob, re, datetime
 
 BASE = r"D:\Onedrive\Harry Information System\豆包Agents Program Backup\MHO"
-RAW = os.path.join(BASE, "_raw", "v110")
+RAW = os.path.join(BASE, "_raw", "v118")
 IMG = os.path.join(BASE, "images")
 OUT = os.path.join(BASE, "data.json")
 
-VERSION = "2026.1.10"
+VERSION = "2026.1.18"
 
 
 def load(name):
@@ -128,10 +128,12 @@ for r in video_rows:
     label = r.get("DisplayName") or title
     t = r.get("Link Type") or []
     kind = (t[0] if t else "其他")
+    mt = r.get("Media Type") or []
+    media = (mt[0] if mt else "")
     disp = label
     if kind and label.startswith(kind + "-"):
         disp = label[len(kind) + 1:]
-    item = {"id": r["record_id"], "type": kind, "title": disp, "url": url, "name": title}
+    item = {"id": r["record_id"], "type": kind, "media": media, "title": disp, "url": url, "name": title}
     for x in (r.get("冒險者") or []):
         videos_by_adv.setdefault(x["id"], []).append(item)
 
@@ -270,6 +272,7 @@ data = {
     "monsters": mon,
     "teams": teams,
     "videos": video_rows and [{"id": r["record_id"], "type": (r.get("Link Type") or [None])[0],
+                               "media": (r.get("Media Type") or [None])[0],
                                "title": parse_video(r.get("Video"))[0], "url": parse_video(r.get("Video"))[1],
                                "adv": [x["id"] for x in (r.get("冒險者") or [])]} for r in video_rows],
 }
