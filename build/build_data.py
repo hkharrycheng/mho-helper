@@ -5,7 +5,7 @@ RAW = os.path.join(BASE, "_raw", "v118")
 IMG = os.path.join(BASE, "images")
 OUT = os.path.join(BASE, "data.json")
 
-VERSION = "2026.1.18"
+VERSION = "2026.1.22"
 
 
 def load(name):
@@ -183,6 +183,7 @@ for r in mon_rows:
         "name": r.get("魔物名") or r.get("DisplayName"),
         "kind": (r.get("種類") or [None])[0],
         "size": (r.get("尺寸") or [None])[0],
+        "parent": [x["id"] for x in (r.get("Parent 魔物") or [])],
         "habitat": r.get("棲息地") or "",
         "weak": {
             "火": r.get("弱點火"), "水": r.get("弱點水"), "雷": r.get("弱點雷"),
